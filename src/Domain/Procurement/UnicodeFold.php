@@ -18,7 +18,10 @@ namespace Nandan108\InvFlux\Domain\Procurement;
  * pinned table stays right. Hangul syllables decompose by arithmetic and are computed here.
  *
  * The result equals what `Normalizer` (NFC, case fold, NFD, marks removed) gives, character for
- * character; a test holds the two equal over every code point the running ICU knows.
+ * character; a test holds the two equal over every code point the table's Unicode version assigned.
+ * A character assigned later keeps its decomposable form here. Regenerating the table for a newer
+ * Unicode would re-key parties spelled with such characters, so it is a {@see PartyFactNormalizer::VERSION}
+ * change and never a routine refresh.
  */
 final class UnicodeFold
 {

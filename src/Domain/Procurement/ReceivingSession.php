@@ -24,10 +24,10 @@ use Nandan108\Attrecord\Record;
  * Keeping the two apart is what stops a half-counted delivery reading as a delivery: every query
  * over receipts asks only what a receipt means, and none of them has to remember to exclude drafts.
  *
- * The three payload columns are separate because two different writers own them. Staged counts and
- * the note come from the operator saving the form; `participants` comes from a presence heartbeat on
- * a timer. Splitting them is what lets a beat refresh presence without reading and rewriting counts
- * it may have just gone stale on.
+ * The staged counts are rows of their own ({@see ReceivingSessionLine}), one per product, because
+ * several workers can count one delivery and each writes only the lines they touch. The note and
+ * `participants` stay here, in separate columns because two different writers own them: the note
+ * comes from an operator editing it, `participants` from a presence heartbeat on a timer.
  *
  * @api
  *
@@ -102,16 +102,6 @@ final class ReceivingSession extends Record
      */
     #[Column(ColumnType::VarChar, length: 64, nullable: true)]
     public ?string $open_key = null;
-
-    /**
-     * Staged counts, `[{"subjectId":N,"received":N,"damaged":N,"unitCost":"9.5000"|null,
-     * "supplierPrice":"9.5000"|null}]` — a line named by its product, the order being the session's
-     * own. The two prices are *overrides*, null where the line inherits: `unitCost` in the store base,
-     * `supplierPrice` in the supplier's currency when that differs. Both appear only on a session with
-     * a reason. Draft figures: nothing here has been checked.
-     */
-    #[Column(ColumnType::Json, nullable: true)]
-    public ?string $lines = null;
 
     /** Free-text note the operator is composing; carried onto the receipt when one is posted. */
     #[Column(ColumnType::VarChar, length: 500, nullable: true)]

@@ -26,6 +26,8 @@ use Nandan108\InvFlux\Domain\Procurement\PurchaseOrderRepository;
  * - **a delivery refused at the dock rests as partially received only if something came before** —
  *   ARRIVED → PARTIALLY_RECEIVED on an order that never received anything would claim goods that
  *   never arrived; such an order goes back to in transit;
+ * - **an abandoned reception falls back to submitted or acknowledged only if nothing came in** —
+ *   an order holding goods was delivered, whatever its paperwork says;
  * - **a received order reopens only for units still open on it**, partially received while anything
  *   stays received and in transit otherwise. Reopening clears its completion date; the next
  *   completion stamps a new one.
@@ -68,6 +70,11 @@ final class TransitionPurchaseOrder
         if (PoStatus::Arrived === $po->status && PoStatus::PartiallyReceived === $toStatus
             && (null === $po->id || !$this->hasReceivedGoods($po->id))) {
             throw new InvalidPurchaseOrderTransition($po->status, $toStatus, InvalidPurchaseOrderTransition::REASON_NOTHING_RECEIVED);
+        }
+        if (PoStatus::InReception === $po->status
+            && (PoStatus::Submitted === $toStatus || PoStatus::Acknowledged === $toStatus)
+            && null !== $po->id && $this->hasReceivedGoods($po->id)) {
+            throw new InvalidPurchaseOrderTransition($po->status, $toStatus, InvalidPurchaseOrderTransition::REASON_GOODS_RECEIVED);
         }
         if (PoStatus::Received === $po->status) {
             $this->assertCanReopen($po, $toStatus);

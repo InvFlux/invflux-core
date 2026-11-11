@@ -190,8 +190,14 @@ interface PurchaseOrderRepository extends DocumentPartyRepository
      * write-back land together, so a recorded invoice can never leave the order quoting a rate no
      * document supports.
      *
+     * One number names one document per order: the order is locked and the number checked inside
+     * the transaction, so two simultaneous saves of the same number cannot both land.
+     *
      * @param list<SupplierInvoiceLine> $lines
      * @param list<PurchaseOrderLine>   $touchedOrderLines already carrying their updated cached fields
+     *
+     * @throws \Nandan108\InvFlux\Exceptions\DuplicateSupplierInvoiceException when the order already
+     *                                                                         has an invoice under this number
      */
     public function recordSupplierInvoice(
         SupplierInvoice $invoice,
@@ -200,14 +206,43 @@ interface PurchaseOrderRepository extends DocumentPartyRepository
     ): SupplierInvoice;
 
     /**
-     * Every invoice recorded against a PO, oldest first, with `lines` loaded.
+     * Replace a recorded invoice's header and lines in one transaction, with the same write-back and
+     * the same number check as {@see recordSupplierInvoice()} (the invoice itself excluded, so it may
+     * keep its number or take a new one).
+     *
+     * @param list<SupplierInvoiceLine> $lines             the invoice's lines as they now stand; the
+     *                                                     previous ones are removed
+     * @param list<PurchaseOrderLine>   $touchedOrderLines every ordered line the invoice billed before
+     *                                                     or bills now, carrying its updated cached fields
+     *
+     * @throws \Nandan108\InvFlux\Exceptions\DuplicateSupplierInvoiceException
+     */
+    public function replaceSupplierInvoice(
+        SupplierInvoice $invoice,
+        array $lines,
+        array $touchedOrderLines,
+    ): SupplierInvoice;
+
+    /**
+     * Remove a recorded invoice and its lines in one transaction, writing back the ordered lines it
+     * billed.
+     *
+     * @param list<PurchaseOrderLine> $touchedOrderLines carrying their updated cached fields
+     */
+    public function deleteSupplierInvoice(SupplierInvoice $invoice, array $touchedOrderLines): void;
+
+    public function findSupplierInvoice(int $id): ?SupplierInvoice;
+
+    /**
+     * Every invoice recorded against a PO, oldest first.
      *
      * @return list<SupplierInvoice>
      */
     public function supplierInvoicesForPurchaseOrder(int $poId): array;
 
     /**
-     * The invoice lines already recorded against these ordered lines, keyed by `po_line_id`.
+     * The invoice lines already recorded against these ordered lines, keyed by subject id, each list
+     * ordered by line id.
      *
      * What {@see \Nandan108\InvFlux\Application\Procurement\RecordSupplierInvoice} accumulates
      * `qty_invoiced` from: a running total kept in one place would drift the moment an invoice was

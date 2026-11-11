@@ -165,12 +165,16 @@ final class PurchaseOrderLifecycleTest extends TestCase
     public function testCancelUnproductiveReceptionEdge(): void
     {
         $l = $this->free();
-        // A reception opened by mistake / with nothing counted steps back to in_transit — a pure status
-        // undo (no goods moved), distinct from cancellation.
+        // A reception opened by mistake / with nothing counted steps back to the state the order was in
+        // when the count opened — a pure status undo (no goods moved), distinct from cancellation.
         self::assertTrue($l->canTransition(PoStatus::InReception, PoStatus::InTransit));
-        // Still not a general backward door: reception does not fall back to submitted or in_prep.
-        self::assertFalse($l->canTransition(PoStatus::InReception, PoStatus::Submitted));
+        // A count can open before any dispatch was recorded, so abandoning it must be able to return
+        // there rather than assert a shipment nobody recorded.
+        self::assertTrue($l->canTransition(PoStatus::InReception, PoStatus::Submitted));
+        self::assertTrue($l->canTransition(PoStatus::InReception, PoStatus::Acknowledged));
+        // Still not a general backward door: reception never falls back to a draft.
         self::assertFalse($l->canTransition(PoStatus::InReception, PoStatus::InPrep));
+        self::assertFalse($l->canTransition(PoStatus::InReception, PoStatus::Approved));
     }
 
     /**

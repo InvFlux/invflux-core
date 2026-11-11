@@ -134,6 +134,49 @@ interface SubjectRegistrar
     ): int;
 
     /**
+     * Expire every active assignment a subject holds, except those of the given types, in one write.
+     *
+     * The set-based form of calling {@see expireIdentifier()} for each of the subject's identifiers:
+     * what a host does when the thing a subject stands for stops being sellable but keeps its
+     * history, such as a trashed or deleted product. Every system and scope is covered. A type
+     * listed in $exceptTypeCodes stays active; the usual one is the host's own record id, which
+     * nothing else can take and which still has to resolve the subject.
+     *
+     * Returns the assignments it expired, as they stood before (so a caller can record them and
+     * reclaim them later). An empty list is a valid result, not an error.
+     *
+     * @param list<string> $exceptTypeCodes
+     *
+     * @return list<SubjectIdentifierAssignment>
+     */
+    public function expireSubjectIdentifiers(
+        SubjectId $subjectId,
+        array $exceptTypeCodes = [],
+        ?\DateTimeImmutable $validTo = null,
+    ): array;
+
+    /**
+     * Withdraw a subject's active assignment of an identifier as one that should never have been
+     * made: the row is deleted, so no history says the subject ever answered to the value.
+     *
+     * For an assignment that was right and has stopped being so, {@see expireIdentifier()} is the
+     * call: it keeps the history. This one is for a mistake caught soon after it was made, a code
+     * scanned onto the wrong product, where a history row would only record the error. Which of the
+     * two applies is the caller's decision; this method makes none.
+     *
+     * Only the named subject's active row is touched: an expired row of the same value, or another
+     * subject's, is left alone. Returns the number of rows deleted; zero when the subject holds no
+     * active assignment of the value, which is not an error.
+     */
+    public function withdrawIdentifier(
+        SubjectId $subjectId,
+        string $typeCode,
+        string $systemSlug,
+        string $value,
+        ?ActorReference $scopeActor = null,
+    ): int;
+
+    /**
      * Atomically expire the old identifier value and claim the new one.
      *
      * @throws ActiveIdentifierNotFoundException when $oldValue has no active assignment

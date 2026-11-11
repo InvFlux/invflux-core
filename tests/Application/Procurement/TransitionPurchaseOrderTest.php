@@ -165,6 +165,38 @@ final class TransitionPurchaseOrderTest extends TestCase
         );
     }
 
+    /** A count opened before any dispatch was recorded, abandoned with nothing in, goes back there. */
+    public function testAnAbandonedEarlyReceptionReturnsToSubmittedOrAcknowledged(): void
+    {
+        $lines = [['qty_received' => 0, 'qty_damaged' => 0, 'qty_open' => 5]];
+        foreach ([PoStatus::Submitted, PoStatus::Acknowledged] as $to) {
+            self::assertSame(
+                $to,
+                ($this->transition(lines: $lines))($this->po(PoStatus::InReception), $to)->status,
+            );
+        }
+    }
+
+    /** @return iterable<string, array{PoStatus, int, int}> */
+    public static function preDispatchTargetsWithGoodsIn(): iterable
+    {
+        yield 'submitted, received' => [PoStatus::Submitted, 1, 0];
+        yield 'submitted, damaged only' => [PoStatus::Submitted, 0, 1];
+        yield 'acknowledged, received' => [PoStatus::Acknowledged, 2, 0];
+    }
+
+    /** An order holding goods was delivered: leaving reception cannot make it look unshipped. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('preDispatchTargetsWithGoodsIn')]
+    public function testAReceptionWithGoodsInDoesNotFallBackBeforeDispatch(PoStatus $to, int $received, int $damaged): void
+    {
+        $this->expectExceptionMessage(InvalidPurchaseOrderTransition::REASON_GOODS_RECEIVED);
+
+        ($this->transition(lines: [['qty_received' => $received, 'qty_damaged' => $damaged, 'qty_open' => 3]]))(
+            $this->po(PoStatus::InReception),
+            $to,
+        );
+    }
+
     private function po(PoStatus $status): PurchaseOrder
     {
         return PurchaseOrder::newWith(['id' => 1, 'supplier_id' => 1, 'status' => $status]);

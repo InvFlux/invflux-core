@@ -29,9 +29,11 @@ namespace Nandan108\InvFlux\Domain\Procurement;
  *   ARRIVED(13)            → IN_RECEPTION(15), IN_TRANSIT(11), PARTIALLY_RECEIVED(17), CANCELED(21)
  *                            [→IN_TRANSIT / →PARTIALLY_RECEIVED = delivery refused at the dock: back to
  *                             waiting, partially_received when earlier deliveries already came in]
- *   IN_RECEPTION(15)       → RECEIVED(19), PARTIALLY_RECEIVED(17), ARRIVED(13), IN_TRANSIT(11), CANCELED(21)
- *                            [→ARRIVED / →IN_TRANSIT = abandon an unproductive reception (nothing counted):
- *                             back to the dock if the goods had arrived, else back to transit]
+ *   IN_RECEPTION(15)       → RECEIVED(19), PARTIALLY_RECEIVED(17), ARRIVED(13), IN_TRANSIT(11),
+ *                            SUBMITTED(7), ACKNOWLEDGED(9), CANCELED(21)
+ *                            [→ARRIVED / →IN_TRANSIT / →SUBMITTED / →ACKNOWLEDGED = abandon an
+ *                             unproductive reception (nothing counted): back to the state the order was
+ *                             in when the count opened]
  *   PARTIALLY_RECEIVED(17) → ARRIVED(13), IN_RECEPTION(15), RECEIVED(19)
  *
  * The map cannot say whether anything was received, and ARRIVED is reachable from PARTIALLY_RECEIVED,
@@ -141,11 +143,17 @@ final class PurchaseOrderLifecycle
                 // base behavior, not a gated one.
                 PoStatus::PartiallyReceived,
                 // Abandon an unproductive reception (opened by mistake, nothing counted): drop back to
-                // where the goods are — the dock when they had arrived, otherwise in transit. The caller
-                // picks which from the order's history and drops any staged WIP on the way out. No goods
-                // have moved, so this is a pure status undo — not a cancellation.
+                // the state the order was in when the count opened — the dock when the goods had
+                // arrived, in transit when it was marked shipped, and submitted or acknowledged when
+                // the count opened before anyone recorded a dispatch (abandoning must not assert a
+                // shipment nobody recorded). The caller picks which from the order's history and drops
+                // any staged WIP on the way out. No goods have moved, so this is a pure status undo —
+                // not a cancellation; TransitionPurchaseOrder refuses the two pre-dispatch targets once
+                // anything was received.
                 PoStatus::Arrived,
                 PoStatus::InTransit,
+                PoStatus::Submitted,
+                PoStatus::Acknowledged,
                 PoStatus::Canceled,
             ],
             // Wind-down exits from the keep-open state: reopen to receive the next delivery, or finalize

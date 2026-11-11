@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Domain\Procurement;
 
 use Nandan108\InvFlux\Domain\Procurement\UnicodeFold;
+use Nandan108\InvFlux\Domain\Procurement\UnicodeFoldTable;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -12,9 +13,10 @@ final class UnicodeFoldTest extends TestCase
 {
     /**
      * Party keys are stored, so the pinned fold must give exactly what the intl path gave when the
-     * keys were first computed: every code point the running ICU knows, compared one by one.
-     * Unassigned code points are skipped — an older ICU knows fewer, and canonical decompositions of
-     * assigned characters never change (Unicode stability policy).
+     * keys were first computed: every code point the table's Unicode version assigned, compared one
+     * by one. An older ICU knows fewer, and canonical decompositions of assigned characters never
+     * change (Unicode stability policy). A newer ICU knows more, and those stay out of the comparison:
+     * the table is pinned, because extending it would re-key any party spelled with them.
      */
     public function testEqualsTheIntlFoldForEveryAssignedCodePoint(): void
     {
@@ -27,7 +29,9 @@ final class UnicodeFoldTest extends TestCase
             if ($cp >= 0xD800 && $cp <= 0xDFFF) {
                 continue;
             }
-            if ([0, 0, 0, 0] === \IntlChar::charAge($cp)) {
+            /** @psalm-var list<int> $age */
+            $age = \IntlChar::charAge($cp);
+            if ([0, 0, 0, 0] === $age || version_compare(implode('.', $age), UnicodeFoldTable::UNICODE_VERSION, '>')) {
                 continue;
             }
             $char = mb_chr($cp, 'UTF-8');

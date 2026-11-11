@@ -148,7 +148,7 @@ final class ContainerTest extends TestCase
         $container->set('a', $a, 'group.x');
         $container->set('b', $b, 'group.x');
 
-        $resolved = iterator_to_array($container->getByTag('group.x'), false);
+        $resolved = self::tagged($container, 'group.x');
         $this->assertSame([$a, $b], $resolved);
     }
 
@@ -158,8 +158,8 @@ final class ContainerTest extends TestCase
         $obj = new \stdClass();
         $container->set('svc', $obj, ['group.x', 'group.y']);
 
-        $this->assertSame([$obj], iterator_to_array($container->getByTag('group.x'), false));
-        $this->assertSame([$obj], iterator_to_array($container->getByTag('group.y'), false));
+        $this->assertSame([$obj], self::tagged($container, 'group.x'));
+        $this->assertSame([$obj], self::tagged($container, 'group.y'));
     }
 
     public function testTagAttachesAfterRegistration(): void
@@ -169,7 +169,7 @@ final class ContainerTest extends TestCase
         $container->set('svc', $obj);
         $container->tag('svc', 'group.x');
 
-        $this->assertSame([$obj], iterator_to_array($container->getByTag('group.x'), false));
+        $this->assertSame([$obj], self::tagged($container, 'group.x'));
     }
 
     public function testTagIsIdempotent(): void
@@ -180,8 +180,25 @@ final class ContainerTest extends TestCase
         $container->tag('svc', 'group.x');
         $container->tag('svc', 'group.x');
 
-        $resolved = iterator_to_array($container->getByTag('group.x'), false);
+        $resolved = self::tagged($container, 'group.x');
         $this->assertCount(1, $resolved);
+    }
+
+    /**
+     * The services under a tag, as a list. `getByTag()` promises an iterable, which may be a plain
+     * array on PHP 8.1, where `iterator_to_array()` accepts only a Traversable.
+     *
+     * @return list<mixed>
+     */
+    private static function tagged(Container $container, string $tag): array
+    {
+        $services = [];
+        /** @psalm-var mixed $service */
+        foreach ($container->getByTag($tag) as $service) {
+            $services[] = $service;
+        }
+
+        return $services;
     }
 
     public function testTagThrowsForUnregisteredService(): void
@@ -196,7 +213,7 @@ final class ContainerTest extends TestCase
     {
         $container = new Container();
 
-        $this->assertSame([], iterator_to_array($container->getByTag('nope'), false));
+        $this->assertSame([], self::tagged($container, 'nope'));
     }
 
     public function testGetByTagResolvesLazily(): void

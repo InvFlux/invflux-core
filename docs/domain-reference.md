@@ -955,6 +955,7 @@ extends SchemaManager, ConfigManager, InventoryReader, InventoryWriter,
 - `registerSubject(?SubjectId $parentId = null, SubjectKind $kind = SubjectKind::Unit): SubjectId`
 - `claimIdentifier(SubjectId, string $typeCode, string $systemSlug, string $value, ?ActorReference $scopeActor = null, bool $isPrimary = false, ?\DateTimeImmutable $validFrom = null): void`
 - `expireIdentifier(string $typeCode, string $systemSlug, string $value, ?ActorReference $scopeActor = null, ?\DateTimeImmutable $validTo = null): int`
+- `withdrawIdentifier(SubjectId, string $typeCode, string $systemSlug, string $value, ?ActorReference $scopeActor = null): int` — deletes the subject's active row, leaving no history: for an assignment that was a mistake. Expiring keeps the history.
 - `replaceSubjectIdentifier(SubjectId, string $typeCode, string $systemSlug, string $oldValue, string $newValue, ?ActorReference $scopeActor = null, ?\DateTimeImmutable $changedAt = null): void`
 - `reclaimExpiredIdentifier(SubjectId, string $typeCode, string $systemSlug, string $value, ?ActorReference $scopeActor = null): void`
 - `resolveIdentifier(string $typeCode, string $systemSlug, string $value, ?ActorReference $scopeActor = null, ?\DateTimeImmutable $asOf = null): ?SubjectId`
@@ -2069,6 +2070,7 @@ Inherited from `DbSession`:
 
 - `claimIdentifier(SubjectId, string $typeCode, string $systemSlug, string $value, ?ActorReference $scopeActor = null, bool $isPrimary = false, ?\DateTimeImmutable $validFrom = null): void`
 - `expireIdentifier(...): void`
+- `withdrawIdentifier(SubjectId, ...): int`
 - `replaceSubjectIdentifier(SubjectId, string $typeCode, string $systemSlug, string $oldValue, string $newValue, ?ActorReference $scopeActor = null, bool $isPrimary = false): void`
 - `reclaimExpiredIdentifier(...)`
 - `resolveIdentifier(string $typeCode, string $systemSlug, string $value, ?ActorReference $scopeActor = null, ?\DateTimeImmutable $asOf = null): ?SubjectId`
