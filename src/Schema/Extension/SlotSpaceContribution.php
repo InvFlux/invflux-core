@@ -239,9 +239,13 @@ final class SlotSpaceContribution
             $code = $definition->code;
             $existing = $this->movementTypes[$ownerKey][$code] ?? null;
             // An explicit label already given wins over a bare code, whichever arrived first.
-            $this->movementTypes[$ownerKey][$code] = null !== $existing && $existing->name !== $existing->code
-                ? $existing
-                : $definition;
+            $kept = null !== $existing && $existing->name !== $existing->code ? $existing : $definition;
+            $other = $kept === $definition ? $existing : $definition;
+            // A declared demand sign is never lost to a declaration that simply did not state one.
+            if (0 === $kept->demandSign && null !== $other && 0 !== $other->demandSign) {
+                $kept = new MovementTypeDefinition($kept->code, $kept->name, $kept->description, $kept->active, $other->demandSign);
+            }
+            $this->movementTypes[$ownerKey][$code] = $kept;
         }
 
         return $this;

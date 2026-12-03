@@ -101,6 +101,15 @@ final class BaseMovementType
     public const REFUND_RESTOCK = 'refund_restock';
     public const CANCEL_RESTOCK = 'cancel_restock';
 
+    /**
+     * Committed units released back to sale because no open order needs them.
+     *
+     * Its own code, not a restock or a cancellation: no order is behind the movement, only the
+     * finding that the commitment exceeds every open order's demand. Keeping it separate lets a
+     * merchant see, in a stock history, units that came back this way.
+     */
+    public const STRANDED_RELEASE = 'stranded_release';
+
     // ── Operator adjustments and drift ───────────────────────────────────────────────────────
     public const STOCK_ADJUST_ATP = 'stock_adjust_forsale';
     public const ONHAND_CORRECTION = 'onhand_correction';
@@ -123,6 +132,14 @@ final class BaseMovementType
      * `ctd` is or which adapter wrote the row — the slot pair is already the movement's own columns,
      * and naming a host here is what made two adapters drift apart before this set moved to core.
      *
+     * **Demand signs** (arch-demand-estimation §2). Bookings are `+1`: a reservation committed, free
+     * stock committed to an order (including a recovered or caught-up booking, and a reinstated
+     * order's), and an order edited up. Reversals are `-1`: a correction's restock or write-off before
+     * shipment (the line was canceled), a restock after a refund or return, a cancelled order's
+     * restock, an order edited down or deleted. Everything else is `0`: a cart hold and its release
+     * (revocable), shipment and its reversal (fulfillment timing, not demand), releasing units held
+     * for no order, and every supply-side or corrective movement.
+     *
      * @return list<MovementTypeDefinition>
      */
     public static function definitions(): array
@@ -130,19 +147,20 @@ final class BaseMovementType
         return [
             new MovementTypeDefinition(self::RESERVE, 'Reserve'),
             new MovementTypeDefinition(self::RELEASE, 'Reservation released'),
-            new MovementTypeDefinition(self::BOOK_RESERVED, 'Reservation committed'),
-            new MovementTypeDefinition(self::BOOK_RECOVERED, 'Free stock committed'),
+            new MovementTypeDefinition(self::BOOK_RESERVED, 'Reservation committed', demandSign: 1),
+            new MovementTypeDefinition(self::BOOK_RECOVERED, 'Free stock committed', demandSign: 1),
             new MovementTypeDefinition(self::CLEAR_CTD, 'Order shipped'),
             new MovementTypeDefinition(self::DISPATCH_REVERSAL, 'Shipment reversed'),
-            new MovementTypeDefinition(self::CORRECTION_RESTOCK, 'Correction restock'),
-            new MovementTypeDefinition(self::CORRECTION_WRITEOFF_CTD, 'Correction write-off'),
-            new MovementTypeDefinition(self::CORRECTION_RESTOCK_CREATE, 'Restock after an external refund'),
-            new MovementTypeDefinition(self::HOST_EDIT_RELEASE, 'Order edited — stock released'),
-            new MovementTypeDefinition(self::HOST_EDIT_BOOK, 'Order edited — stock committed'),
+            new MovementTypeDefinition(self::CORRECTION_RESTOCK, 'Correction restock', demandSign: -1),
+            new MovementTypeDefinition(self::CORRECTION_WRITEOFF_CTD, 'Correction write-off', demandSign: -1),
+            new MovementTypeDefinition(self::CORRECTION_RESTOCK_CREATE, 'Restock after an external refund', demandSign: -1),
+            new MovementTypeDefinition(self::HOST_EDIT_RELEASE, 'Order edited — stock released', demandSign: -1),
+            new MovementTypeDefinition(self::HOST_EDIT_BOOK, 'Order edited — stock committed', demandSign: 1),
             new MovementTypeDefinition(self::HOST_EDIT_RESERVE, 'Order edited — stock reserved'),
-            new MovementTypeDefinition(self::HOST_DELETE_RELEASE, 'Order deleted — stock released'),
-            new MovementTypeDefinition(self::REFUND_RESTOCK, 'Refund restock'),
-            new MovementTypeDefinition(self::CANCEL_RESTOCK, 'Cancelled order restock'),
+            new MovementTypeDefinition(self::HOST_DELETE_RELEASE, 'Order deleted — stock released', demandSign: -1),
+            new MovementTypeDefinition(self::REFUND_RESTOCK, 'Refund restock', demandSign: -1),
+            new MovementTypeDefinition(self::CANCEL_RESTOCK, 'Cancelled order restock', demandSign: -1),
+            new MovementTypeDefinition(self::STRANDED_RELEASE, 'Held for no order — stock released'),
             new MovementTypeDefinition(self::STOCK_ADJUST_ATP, 'Stock adjustment (free stock)'),
             new MovementTypeDefinition(self::ONHAND_CORRECTION, 'On-hand stock correction'),
             new MovementTypeDefinition(self::RECONCILE, 'Stock reconciliation'),

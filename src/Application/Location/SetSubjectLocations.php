@@ -63,6 +63,48 @@ final class SetSubjectLocations
     }
 
     /**
+     * Change some subjects' lists from what they are now, read and written under one lock: `$edit`
+     * receives each subject's own list as it stands (empty for none), first preferred first, and
+     * returns the lists to write — only the subjects it changes. Nothing between the read and the
+     * write can slip in, so an edit worked out from the current lists never overwrites a change it
+     * did not see. Refused as {@see __invoke()} refuses, for the whole call.
+     *
+     * @param list<int>                                                                                                                   $subjectIds
+     * @param \Closure(array<int, list<array{locationId: int, note: ?string}>>): array<int, list<array{locationId: int, note?: ?string}>> $edit
+     *
+     * @throws LocationException
+     */
+    public function edit(array $subjectIds, \Closure $edit): void
+    {
+        $subjectIds = array_values(array_unique($subjectIds));
+        if ([] === $subjectIds) {
+            return;
+        }
+
+        $this->store->withAdvisoryLock(
+            self::LOCK,
+            SaveLocation::LOCK_TIMEOUT_SECONDS,
+            fn () => $this->store->transactional(function () use ($subjectIds, $edit): void {
+                /** @var array<int, array<int, array{locationId: int, note: ?string}>> $ranked subject → rank → link */
+                $ranked = array_fill_keys($subjectIds, []);
+                foreach (SubjectLocation::whereIn('subject_id', $subjectIds) as $link) {
+                    $ranked[$link->subject_id][$link->preference] = ['locationId' => $link->location_id, 'note' => $link->note];
+                }
+                /** @var array<int, list<array{locationId: int, note: ?string}>> $current */
+                $current = [];
+                foreach ($ranked as $subjectId => $links) {
+                    ksort($links);
+                    $current[$subjectId] = array_values($links);
+                }
+                $wanted = $edit($current);
+                if ([] !== $wanted) {
+                    $this->apply(self::normalized($wanted));
+                }
+            }),
+        );
+    }
+
+    /**
      * @param array<int, list<array{locationId: int, note: ?string}>> $wanted
      */
     private function apply(array $wanted): void

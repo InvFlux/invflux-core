@@ -88,18 +88,24 @@ final class SlotAllocationCascade
      * demand (`ctd <= demand` ⇒ 0, the cancellation just shrinks the deficit, `atp` stays 0). `res`
      * is never a restock target on the way up, so freed committed stock goes only to `atp` or nowhere.
      *
+     * **Never more than `ctd` holds.** The gate trusts the invariant; when something has broken it
+     * (units released from `ctd` that a canceled line still counted on), the freed `qty` may exceed
+     * what is in `ctd`. Moving it would fail the whole batch it belongs to, and the cancellation could
+     * then never be processed. Capped at `ctd`, the cancellation goes through and moves what is there.
+     *
      * @param int $qty    committed units freed by the cancellation
      * @param int $atp    current for-sale quantity
      * @param int $res    current reserved quantity
      * @param int $ctd    current committed slot quantity
      * @param int $demand committed demand still owed **after** this cancellation (i.e. excluding it)
      *
-     * @return int units to move `ctd → atp` (0 ≤ result ≤ qty)
+     * @return int units to move `ctd → atp` (0 ≤ result ≤ min(qty, ctd))
      */
     public static function releasableFromCtd(int $qty, int $atp, int $res, int $ctd, int $demand): int
     {
         if ($atp > 0 || $res > 0) {
-            return $qty; // positive atp/res ⇒ no deficit ⇒ the full freed qty is safe to surface
+            // positive atp/res ⇒ no deficit ⇒ the full freed qty is safe to surface, as far as ctd holds it
+            return max(0, min($qty, $ctd));
         }
 
         return max(0, min($qty, $ctd - $demand));

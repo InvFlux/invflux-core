@@ -256,6 +256,14 @@ final class PurchaseOrder extends Record
     #[Column(ColumnType::BigInt, nullable: true)]
     public ?int $terms_hash = null;
 
+    /**
+     * The sort the lines were last placed by, in {@see PoLineSort}'s stored form (`product,-sku`);
+     * null when they never were, or the sort was cleared. A memory of the sort, not the order: the
+     * order is the lines' positions, which applying the sort renumbered.
+     */
+    #[Column(ColumnType::VarChar, length: PoLineSort::MAX_LENGTH, nullable: true)]
+    public ?string $line_sort = null;
+
     /** Denormalized cache of the line totals; recompute = SUM(po_lines: qty_requested * unit_cost). */
     #[Column(ColumnType::Decimal, precision: 20, scale: 4, nullable: true, comment: 'cache of SUM(po_lines.qty_requested * unit_cost)')]
     public ?string $total_amount = null;

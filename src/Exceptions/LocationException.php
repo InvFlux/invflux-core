@@ -32,6 +32,9 @@ final class LocationException extends InvFluxException
     public const TOO_MANY_LINKS = 'too_many_links';
     public const NOTE_TOO_LONG = 'note_too_long';
     public const LOCATION_ARCHIVED = 'location_archived';
+    public const INVALID_LEVEL = 'invalid_level';
+    public const DUPLICATE_CODE = 'duplicate_code';
+    public const TOO_MANY = 'too_many';
 
     private string $reason = '';
 
@@ -122,9 +125,35 @@ final class LocationException extends InvFluxException
         return self::because(self::PARENT_ARCHIVED, sprintf('Location %d is archived; restore it first.', $parentId), ['parentId' => $parentId]);
     }
 
-    public static function archived(int $id): self
+    public static function archived(int $id, ?string $path = null): self
     {
-        return self::because(self::ARCHIVED, sprintf('Location %d is archived; restore it before changing it.', $id), ['locationId' => $id]);
+        return self::because(
+            self::ARCHIVED,
+            sprintf('Location %s is archived; restore it before changing it or adding below it.', $path ?? (string) $id),
+            ['locationId' => $id, 'path' => $path],
+        );
+    }
+
+    /**
+     * A level of a structure to create cannot be read: `detail` says why — `bounds` (the two ends are
+     * not both numbers or both single letters of one case), `order` (the first comes after the last),
+     * `step` (below 1), `size` (more codes than one level may hold), `empty` (a list with no code).
+     */
+    public static function invalidLevel(int $level, string $detail): self
+    {
+        return self::because(self::INVALID_LEVEL, sprintf('Level %d cannot be read (%s).', $level, $detail), ['level' => $level, 'detail' => $detail]);
+    }
+
+    /** A level lists the same code twice, compared without case: the two would be one location. */
+    public static function duplicateCode(int $level, string $code): self
+    {
+        return self::because(self::DUPLICATE_CODE, sprintf('Level %d lists "%s" twice.', $level, $code), ['level' => $level, 'code' => $code]);
+    }
+
+    /** More new locations than one run may create — a guard against a mistyped range. */
+    public static function tooMany(int $count, int $max): self
+    {
+        return self::because(self::TOO_MANY, sprintf('This would create %d locations; one run creates at most %d.', $count, $max), ['count' => $count, 'max' => $max]);
     }
 
     /** A rule contributed by an extension refused the change; its message says why. */

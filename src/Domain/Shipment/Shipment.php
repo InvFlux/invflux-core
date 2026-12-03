@@ -87,7 +87,12 @@ final class Shipment extends Record
     #[Column(ColumnType::Json, nullable: true)]
     public ?string $service_options = null;
 
+    /**
+     * The carrier's number for the parcel. Indexed because it is also a way in: a parcel that comes
+     * back, or a customer quoting it, names the order by this alone.
+     */
     #[Column(ColumnType::VarChar, length: 200, nullable: true)]
+    #[Index('idx_tracking')]
     public ?string $tracking_number = null;
 
     #[Column(ColumnType::VarChar, length: 2000, nullable: true)]

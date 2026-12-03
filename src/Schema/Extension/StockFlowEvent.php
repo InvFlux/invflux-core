@@ -160,4 +160,13 @@ final class StockFlowEvent
      */
     public const RECONCILIATION_INCREASED = 'reconciliation.increased';
     public const RECONCILIATION_DECREASED = 'reconciliation.decreased';
+
+    /**
+     * Committed units no open order needs are released back to sale.
+     *
+     * A move between states, never a create or destroy: the units are on hand and stay there. The
+     * default binding moves them from `ctd` to `atp`; an add-on that holds committed stock elsewhere
+     * rebinds it.
+     */
+    public const STRANDED_COMMITMENT_RELEASED = 'commitment.stranded_released';
 }

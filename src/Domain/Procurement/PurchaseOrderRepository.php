@@ -168,6 +168,19 @@ interface PurchaseOrderRepository extends DocumentPartyRepository
     public function linesForPurchaseOrder(int $poId): array;
 
     /**
+     * Give the named lines of an order the places 1..n, in the order named: how a sort of the lines
+     * is kept. Every read of the lines follows {@see PurchaseOrderLine::$position}, so the grid, the
+     * document and receiving all take the new order.
+     *
+     * A line of the order not named keeps its place. The caller names every line it read; one added
+     * meanwhile was appended past them all and so stays last. A subject that is not a line of the
+     * order is ignored.
+     *
+     * @param list<int> $subjectIds
+     */
+    public function placePurchaseOrderLines(int $poId, array $subjectIds): void;
+
+    /**
      * Record a goods receipt against a PO in one transaction: persist the receipt + its
      * lines (each line's `receipt_id` is assigned here) and bump every referenced PO
      * line's `qty_received` cache. The stock ledger movement (`po_receipt`, `nil → oh.atp`)

@@ -113,4 +113,16 @@ final class SlotAllocationCascadeTest extends TestCase
         // Large surplus, but only 3 units were canceled → at most 3 move.
         self::assertSame(3, SlotAllocationCascade::releasableFromCtd(qty: 3, atp: 0, res: 0, ctd: 20, demand: 0));
     }
+
+    /**
+     * With stock on sale the gate trusts the invariant, but a cancellation whose units already left
+     * `ctd` must not ask to move them: the move would fail the batch, and the cancellation could never
+     * be processed.
+     */
+    public function testReleaseNeverExceedsWhatCtdHolds(): void
+    {
+        self::assertSame(0, SlotAllocationCascade::releasableFromCtd(qty: 1, atp: 38, res: 0, ctd: 0, demand: 0));
+        self::assertSame(1, SlotAllocationCascade::releasableFromCtd(qty: 3, atp: 5, res: 0, ctd: 1, demand: 0));
+        self::assertSame(2, SlotAllocationCascade::releasableFromCtd(qty: 2, atp: 0, res: 4, ctd: 9, demand: 9));
+    }
 }
